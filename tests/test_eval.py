@@ -51,15 +51,34 @@ class EvaluationTests(unittest.TestCase):
             "Coverage: 2/2 (100.0%)",
             "Readiness accuracy: 2/2 (100.0%)",
             "Acceptance-criteria accuracy: 1/2 (50.0%)",
+            "Disagreements:",
+            "B: acceptance criteria gold=missing, predicted=partial",
+        ])
+
+    def test_lists_disagreements_in_issue_key_order(self):
+        gold = [gold_label(key) for key in ("C", "A", "B")]
+        results = [
+            prediction("B"),
+            prediction("C", readiness="not_ready"),
+            prediction("A", readiness="needs_clarification", acceptance="partial"),
+        ]
+        lines = self.run_evaluation(
+            "\n".join(map(json.dumps, gold)), "\n".join(map(json.dumps, results))
+        )
+        self.assertEqual(lines[3:], [
+            "Disagreements:",
+            "A: readiness gold=ready, predicted=needs_clarification | "
+            "acceptance criteria gold=sufficient, predicted=partial",
+            "C: readiness gold=ready, predicted=not_ready",
         ])
 
     def test_missing_unsuccessful_and_invalid_predictions_are_unscored(self):
         gold = [gold_label(key) for key in ("A", "B", "C", "D")]
         results = [
             prediction("A"),
-            prediction("B", status="errored"),
-            prediction("C", acceptance=["sufficient"]),
-            prediction("OTHER"),
+            prediction("B", readiness="not_ready", status="errored"),
+            prediction("C", readiness="not_ready", acceptance=["sufficient"]),
+            prediction("OTHER", readiness="not_ready"),
         ]
         lines = self.run_evaluation(
             "\n".join(map(json.dumps, gold)), "\n".join(map(json.dumps, results))
@@ -68,6 +87,21 @@ class EvaluationTests(unittest.TestCase):
             "Coverage: 1/4 (25.0%)",
             "Readiness accuracy: 1/1 (100.0%)",
             "Acceptance-criteria accuracy: 1/1 (100.0%)",
+            "Disagreements:",
+            "None",
+        ])
+
+    def test_rejects_empty_gold(self):
+        with self.assertRaisesRegex(ValueError, r"gold\.jsonl: gold file is empty"):
+            self.run_evaluation("", "")
+
+    def test_empty_results_have_zero_coverage(self):
+        self.assertEqual(self.run_evaluation(json.dumps(gold_label("A")), ""), [
+            "Coverage: 0/1 (0.0%)",
+            "Readiness accuracy: 0/0 (N/A)",
+            "Acceptance-criteria accuracy: 0/0 (N/A)",
+            "Disagreements:",
+            "None",
         ])
 
     def test_rejects_bad_inputs(self):

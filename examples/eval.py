@@ -48,10 +48,14 @@ def print_score(label, numerator, denominator):
 
 def evaluate(gold_path, results_path):
     gold = load_records(gold_path)
+    if not gold:
+        raise ValueError(f"{gold_path}: gold file is empty")
     results = load_records(results_path)
     scored = readiness_correct = acceptance_correct = 0
+    disagreements = []
 
-    for issue_key, label in gold.items():
+    for issue_key in sorted(gold):
+        label = gold[issue_key]
         expected_readiness = label.get("expected_readiness")
         expected_acceptance = label.get("expected_acceptance_criteria")
         if expected_readiness not in READINESS:
@@ -74,12 +78,25 @@ def evaluate(gold_path, results_path):
             continue
 
         scored += 1
-        readiness_correct += readiness == expected_readiness
-        acceptance_correct += acceptance == expected_acceptance
+        differences = []
+        if readiness == expected_readiness:
+            readiness_correct += 1
+        else:
+            differences.append(f"readiness gold={expected_readiness}, predicted={readiness}")
+        if acceptance == expected_acceptance:
+            acceptance_correct += 1
+        else:
+            differences.append(
+                f"acceptance criteria gold={expected_acceptance}, predicted={acceptance}"
+            )
+        if differences:
+            disagreements.append(f"{issue_key}: " + " | ".join(differences))
 
     print_score("Coverage", scored, len(gold))
     print_score("Readiness accuracy", readiness_correct, scored)
     print_score("Acceptance-criteria accuracy", acceptance_correct, scored)
+    print("Disagreements:")
+    print("\n".join(disagreements) if disagreements else "None")
 
 
 def main():

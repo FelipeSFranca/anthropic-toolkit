@@ -110,8 +110,13 @@ python examples/eval.py
 The evaluator matches saved batch results to the draft gold labels by
 `issue_key`. Coverage counts successfully analyzed tickets with both predicted
 categories valid, out of all labeled tickets. Readiness and acceptance-criteria
-accuracy each use the scored tickets as their denominator. The command runs
+accuracy each use the scored tickets as their denominator. After the summary,
+the command lists disagreements for scored tickets in issue-key order. It runs
 offline using the Python standard library.
+
+The 13 labeled tickets are synthetic, and the gold labels are draft
+human-review judgments. These scores do not establish real-world model
+performance. See the [labeling guide](examples/eval_labeling.md).
 
 ## Tests
 
