@@ -2,6 +2,13 @@
 
 A collection of practical Python examples exploring the Anthropic SDK capabilities.
 
+## Claude Code project instructions
+
+Open Claude Code from the repository root to load [`CLAUDE.md`](CLAUDE.md).
+File-specific instructions live in `.claude/rules/`. Use `/context all` in
+Claude Code to check which instruction files loaded. Hooks and custom
+subagents can be added under `.claude/` when a workflow needs them.
+
 ## Setup
 
 Use Git Bash for the commands in this README. From the project directory, create
