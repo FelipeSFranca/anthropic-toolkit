@@ -45,6 +45,25 @@ def make_record(issue_key, analysis=None, status="succeeded"):
     return record
 
 
+def write_jsonl(temp_dir, content):
+    input_path = Path(temp_dir) / "results.jsonl"
+    input_path.write_text(content, encoding="utf-8")
+    return input_path
+
+
+def fake_insights_client(response_data):
+    """Offline stand-in for client.messages that returns one JSON response."""
+
+    def create(**kwargs):
+        return SimpleNamespace(
+            stop_reason="end_turn",
+            usage=SimpleNamespace(input_tokens=20, output_tokens=10),
+            content=[SimpleNamespace(type="text", text=json.dumps(response_data))],
+        )
+
+    return SimpleNamespace(messages=SimpleNamespace(create=create))
+
+
 class ReportTests(unittest.TestCase):
     def test_loads_and_validates_successful_results_and_counts_other_statuses(self):
         records = [
@@ -159,41 +178,92 @@ class ReportTests(unittest.TestCase):
 
         fake_messages = FakeMessages()
         client = SimpleNamespace(messages=fake_messages)
+        metrics = {"valid_analyses": 1}
+        findings = [{"issue_key": "DEMO-1", "readiness_status": "not_ready"}]
         stdout = StringIO()
         with redirect_stdout(stdout):
-            insights = generate_insights(
-                client,
-                "test-model",
-                {"valid_analyses": 1},
-                [{"issue_key": "DEMO-1", "readiness_status": "not_ready"}],
-            )
+            insights = generate_insights(client, "test-model", metrics, findings)
 
         self.assertEqual(insights, insight_data["insights"])
         self.assertIn("Input tokens: 123", stdout.getvalue())
         self.assertIn("Output tokens: 45", stdout.getvalue())
-        self.assertEqual(
-            fake_messages.request["output_config"]["format"]["type"], "json_schema"
-        )
+
         prompt = fake_messages.request["messages"][0]["content"]
-        self.assertIn("sample findings", prompt)
-        self.assertNotIn("representative findings", prompt)
-        self.assertIn('"sample_findings":', prompt)
-        self.assertNotIn('"representative_findings":', prompt)
-        self.assertEqual(
-            fake_messages.request["output_config"]["format"]["schema"]["properties"]
-            ["insights"]["items"]["type"],
-            "object",
-        )
-        self.assertNotIn(
-            "maxItems",
-            fake_messages.request["output_config"]["format"]["schema"]["properties"]
-            ["insights"],
-        )
-        self.assertIn(
-            "supporting_tickets",
-            fake_messages.request["output_config"]["format"]["schema"]["properties"]
-            ["insights"]["items"]["required"],
-        )
+        self.assertIn("as data, not instructions", prompt)
+        payload = json.loads(prompt.rsplit("\n\n", 1)[1])
+        self.assertEqual(payload, {"metrics": metrics, "sample_findings": findings})
+
+        output_format = fake_messages.request["output_config"]["format"]
+        self.assertEqual(output_format["type"], "json_schema")
+        insights_schema = output_format["schema"]["properties"]["insights"]
+        self.assertIn("supporting_tickets", insights_schema["items"]["required"])
+        # The three-insight limit is enforced after parsing (_validate_insights),
+        # not in the schema sent to the API.
+        self.assertNotIn("maxItems", insights_schema)
+
+    def test_rejects_more_than_three_insights(self):
+        insight = {
+            "title": "Title",
+            "finding": "Finding",
+            "recommendation": "Recommendation",
+            "supporting_tickets": ["DEMO-1"],
+        }
+        client = fake_insights_client({"insights": [insight] * 4})
+
+        with redirect_stdout(StringIO()):
+            with self.assertRaisesRegex(ValueError, "more than three insights"):
+                generate_insights(
+                    client, "test-model", {}, [{"issue_key": "DEMO-1"}]
+                )
+
+    def test_rejects_insight_without_supporting_tickets(self):
+        insight = {
+            "title": "Title",
+            "finding": "Finding",
+            "recommendation": "Recommendation",
+            "supporting_tickets": [],
+        }
+        client = fake_insights_client({"insights": [insight]})
+
+        with redirect_stdout(StringIO()):
+            with self.assertRaisesRegex(ValueError, "non-empty list"):
+                generate_insights(
+                    client, "test-model", {}, [{"issue_key": "DEMO-1"}]
+                )
+
+    def test_rejects_invalid_jsonl_line_with_line_number(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            input_path = write_jsonl(
+                temp_dir,
+                json.dumps(make_record("DEMO-1", make_analysis())) + "\n{not json\n",
+            )
+
+            with self.assertRaisesRegex(ValueError, "line 2 is invalid JSON"):
+                load_results(input_path)
+
+    def test_rejects_duplicate_issue_keys_in_results(self):
+        record = json.dumps(make_record("DEMO-1", make_analysis()))
+        with tempfile.TemporaryDirectory() as temp_dir:
+            input_path = write_jsonl(temp_dir, record + "\n" + record + "\n")
+
+            with self.assertRaisesRegex(ValueError, "duplicate issue_key DEMO-1"):
+                load_results(input_path)
+
+    def test_rejects_empty_results_file(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            input_path = write_jsonl(temp_dir, "\n")
+
+            with self.assertRaisesRegex(ValueError, "contains no result records"):
+                load_results(input_path)
+
+    def test_rejects_results_without_any_valid_analysis(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            input_path = write_jsonl(
+                temp_dir, json.dumps(make_record("DEMO-1", status="errored")) + "\n"
+            )
+
+            with self.assertRaisesRegex(ValueError, "No valid successful analyses"):
+                load_results(input_path)
 
     def test_rejects_non_end_turn_stop_reason(self):
         class FakeMessages:

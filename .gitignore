@@ -4,5 +4,6 @@ __pycache__/
 venv/
 .env
 examples/.batch_id
+.vscode/
 .claude/settings.local.json
 CLAUDE.local.md

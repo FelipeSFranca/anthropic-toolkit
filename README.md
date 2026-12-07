@@ -101,6 +101,18 @@ assets or charting dependencies. Recommendations use aggregate metrics and up
 to six selected ticket examples; Claude does not analyze the full text of every
 ticket in the batch.
 
+### Offline Ticket Quality Evaluation
+
+```bash
+python examples/eval.py
+```
+
+The evaluator matches saved batch results to the draft gold labels by
+`issue_key`. Coverage counts successfully analyzed tickets with both predicted
+categories valid, out of all labeled tickets. Readiness and acceptance-criteria
+accuracy each use the scored tickets as their denominator. The command runs
+offline using the Python standard library.
+
 ## Tests
 
 Run the local tests without making API calls:

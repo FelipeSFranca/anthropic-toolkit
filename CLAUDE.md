@@ -14,6 +14,9 @@ or AI developer can read and run independently over a general framework.
 - `examples/jira_tickets_sample.csv`: synthetic Jira tickets.
 - `examples/ticket_quality_results.jsonl` and
   `examples/ticket_quality_report.html`: checked-in demonstration output.
+- `examples/eval_gold.jsonl` and `examples/eval_labeling.md`: draft labels and
+  rubric for a future offline evaluation. Review labels against the ticket CSV;
+  never change them merely to improve an evaluation score.
 - `tests/`: standard-library `unittest` tests that run without API calls.
 
 ## Working in this repo
