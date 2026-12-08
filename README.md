@@ -1,18 +1,44 @@
-# Anthropic API Examples
+# Anthropic Toolkit
 
-A collection of practical Python examples exploring the Anthropic SDK capabilities.
+Small Claude examples for software delivery. The featured workflow analyzes
+Jira tickets for development readiness and turns saved predictions into a
+report a product manager can review.
 
-## Claude Code project instructions
+## Jira ticket quality
 
-Open Claude Code from the repository root to load [`CLAUDE.md`](CLAUDE.md).
-File-specific instructions live in `.claude/rules/`. Use `/context all` in
-Claude Code to check which instruction files loaded. Hooks and custom
-subagents can be added under `.claude/` when a workflow needs them.
+Open the [GitHub Pages demo](https://felipesfranca.github.io/anthropic-toolkit/ticket-readiness/)
+or view the [repository copy of the report](site/ticket-readiness/index.html)
+in a browser. The report summarizes model ratings and recommendations from
+50 synthetic tickets. It illustrates the workflow and does not establish
+real-world model performance.
 
-## Setup
+### Inspect the sample and run the evaluation offline
 
-Use Git Bash for the commands in this README. From the project directory, create
-and activate a virtual environment, then install the dependencies:
+Review the [synthetic Jira CSV](examples/jira_tickets_sample.csv) alongside the
+[saved predictions](examples/ticket_quality_results_sample.jsonl). The separate
+evaluation compares predictions for 13 of those tickets against
+[draft human-review labels](examples/eval_gold.jsonl). The
+[labeling guide](examples/eval_labeling.md) defines the categories, and the
+[findings](examples/eval_findings.md) review the five disagreements and suggest
+PM follow-up questions.
+
+The report opens locally, and the evaluator runs with Python's standard library.
+Both can be reviewed without an API key.
+
+```bash
+python examples/eval.py
+```
+
+The evaluator joins by `issue_key`. Coverage counts successful results with
+valid predictions for both categories out of all labeled tickets. Both accuracy
+scores use only scored tickets as their denominator. The output lists
+disagreements and reasons for unscored tickets in issue-key order. These scores
+measure agreement on a small synthetic set with draft labels.
+
+### Run a new batch and report
+
+New batch and report runs call the Claude API. In Git Bash, set up the project
+environment from the repository root.
 
 ```bash
 python -m venv .venv
@@ -20,108 +46,72 @@ source .venv/Scripts/activate
 python -m pip install -r requirements.txt
 ```
 
-Create a `.env` file in the project root:
+Set credentials and a model that supports structured JSON outputs in the
+ignored `.env` file.
 
 ```dotenv
 ANTHROPIC_API_KEY=your-api-key
 ANTHROPIC_MODEL=your-model-id
 ```
 
-The examples load `.env` automatically. `.env` is ignored by Git; do not commit
-API keys.
-
-## Examples
-
-### Minimal Messages API request
-
-Send a minimal Messages API request:
-
-```bash
-python examples/hello.py
-```
-
-### Ticket Quality Analyzer (Messages Batches API)
-
-The batch example reads a Jira CSV and submits one analysis request per ticket.
-It evaluates clarity, acceptance criteria, ambiguity, and readiness for
-development. The CSV must include `issue_key` and `summary`; description and
-acceptance criteria are used when present.
-
-Submit the included sample CSV:
+The batch CSV requires `issue_key` and `summary`. Include `description` and
+`acceptance_criteria` when available. Run these commands from the repository
+root, retrieving after the batch ends.
 
 ```bash
 python examples/batch.py submit examples/jira_tickets_sample.csv
-```
-
-Submission saves the batch ID in `examples/.batch_id`. Batch processing is
-asynchronous, so retrieve the results later:
-
-```bash
 python examples/batch.py retrieve
-```
-
-If processing has not ended, the command prints the current counts; run it
-again later. Once complete, results are written to
-`ticket_quality_results.jsonl`, with one JSON object per ticket. Each line
-contains the ticket's `issue_key`, result `status`, and either the analysis or
-an error.
-
-You can provide a different CSV, batch ID, or output path:
-
-```bash
-python examples/batch.py submit path/to/tickets.csv
-python examples/batch.py retrieve --batch-id msgbatch_...
-python examples/batch.py retrieve --output results.jsonl
-```
-
-### HTML Quality Report
-
-Generate a self-contained HTML report from the batch JSONL results. The script
-validates successful analyses, skips and counts invalid analysis records,
-calculates aggregate metrics, asks Claude for up to three structured insights,
-and saves the report to
-`examples/ticket_quality_report.html`.
-
-```bash
 python examples/report.py
 ```
 
-By default, it reads `examples/ticket_quality_results.jsonl`. Choose different
-input, output, or model values with:
+Submission stores the batch ID in `outputs/.batch_id`. Retrieval prints the
+current counts if the batch is still processing. Once it ends, retrieval writes
+`outputs/ticket_quality_results.jsonl`. The report reads that file, summarizes
+valid analyses, and asks Claude for up to three insights using aggregate
+metrics and up to six examples. It saves a self-contained HTML report to
+`outputs/ticket_quality_report.html`.
+
+Put real input CSVs in ignored `private_data/` and never commit them. Keep
+artifacts from real runs in ignored `outputs/`. New CSVs are ignored by
+default, with an explicit exception for the synthetic sample.
+
+Use the existing CLI overrides to select another batch or keep runs in
+separate directories.
 
 ```bash
-python examples/report.py --input path/to/results.jsonl --output report.html
-python examples/report.py --model your-model-id
+python examples/batch.py submit private_data/tickets.csv --batch-id-file outputs/run-2/.batch_id
+python examples/batch.py retrieve --batch-id msgbatch_... --output outputs/run-2/results.jsonl
+python examples/report.py --input outputs/run-2/results.jsonl --output outputs/run-2/report.html --model your-model-id
 ```
 
-The configured Claude model must support Anthropic structured JSON outputs.
-The HTML layout and inline CSS are in
-`examples/templates/report.html`; charts are rendered locally, with no external
-assets or charting dependencies. Recommendations use aggregate metrics and up
-to six selected ticket examples; Claude does not analyze the full text of every
-ticket in the batch.
+## Repository modules
 
-### Offline Ticket Quality Evaluation
+- [`examples/batch.py`](examples/batch.py) submits and retrieves Messages Batches.
+- [`examples/report.py`](examples/report.py) generates HTML using the
+  [report template](examples/templates/report.html).
+- [`examples/eval.py`](examples/eval.py) scores saved results offline.
+- [`site/`](site/) holds the public landing page and curated report.
+- [`tests/`](tests/) contains the offline unit and integration tests.
 
-```bash
-python examples/eval.py
-```
+### Other examples
 
-The evaluator matches saved batch results to the draft gold labels by
-`issue_key`. Coverage counts successfully analyzed tickets with both predicted
-categories valid, out of all labeled tickets. Readiness and acceptance-criteria
-accuracy each use the scored tickets as their denominator. After the summary,
-the command lists disagreements for scored tickets in issue-key order. It runs
-offline using the Python standard library.
+[`examples/hello.py`](examples/hello.py) sends a minimal Messages API request.
+Run `python examples/hello.py` with the API credentials configured above.
 
-The 13 labeled tickets are synthetic, and the gold labels are draft
-human-review judgments. These scores do not establish real-world model
-performance. See the [labeling guide](examples/eval_labeling.md).
+## GitHub Pages
+
+In the repository's **Settings → Pages**, set **Build and deployment → Source**
+to **GitHub Actions**. The [Pages workflow](.github/workflows/pages.yml) publishes
+only `site/` when it changes on `main`. It can also be run manually from
+**Actions** after the workflow is on `main`.
 
 ## Tests
 
-Run the local tests without making API calls:
+Install the requirements as above, then run the suite without an API key.
 
 ```bash
 python -m unittest discover -s tests -v
 ```
+
+Claude Code loads [`CLAUDE.md`](CLAUDE.md) from the repository root and uses
+the scoped instructions in [`.claude/rules/`](.claude/rules/).

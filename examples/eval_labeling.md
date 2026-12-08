@@ -1,9 +1,9 @@
 # Ticket quality eval labels
 
 `eval_gold.jsonl` contains **draft human-review labels** for a small subset of
-`jira_tickets_sample.csv`. The labels were proposed from the ticket text, not
-from `ticket_quality_results.jsonl`. Review and edit the labels before citing
-any scores in a portfolio or job application. The original tickets are
+`jira_tickets_sample.csv`. The labels were proposed from the ticket text
+independently of `ticket_quality_results_sample.jsonl`. Review and edit the
+labels before citing any scores in a portfolio or job application. The tickets are
 synthetic, and this subset does not establish real-world model performance.
 
 ## Readiness

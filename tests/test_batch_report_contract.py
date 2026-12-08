@@ -56,7 +56,7 @@ class BatchReportContractTests(unittest.TestCase):
         client = FakeBatchClient(processing_status="ended", items=items)
 
         with tempfile.TemporaryDirectory() as temp_dir:
-            output_path = Path(temp_dir) / "results.jsonl"
+            output_path = Path(temp_dir) / "outputs" / "results.jsonl"
             with redirect_stdout(StringIO()):
                 retrieve_batch(client, "msgbatch_test", output_path)
 

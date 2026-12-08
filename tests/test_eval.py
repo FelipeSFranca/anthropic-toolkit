@@ -16,7 +16,7 @@ def gold_label(key, readiness="ready", acceptance="sufficient"):
     }
 
 
-def prediction(key, readiness="ready", acceptance="sufficient", status="succeeded"):
+def prediction(key, readiness="ready", acceptance: object = "sufficient", status="succeeded"):
     return {
         "issue_key": key,
         "status": status,
@@ -53,6 +53,8 @@ class EvaluationTests(unittest.TestCase):
             "Acceptance-criteria accuracy: 1/2 (50.0%)",
             "Disagreements:",
             "B: acceptance criteria gold=missing, predicted=partial",
+            "Unscored:",
+            "None",
         ])
 
     def test_lists_disagreements_in_issue_key_order(self):
@@ -70,25 +72,33 @@ class EvaluationTests(unittest.TestCase):
             "A: readiness gold=ready, predicted=needs_clarification | "
             "acceptance criteria gold=sufficient, predicted=partial",
             "C: readiness gold=ready, predicted=not_ready",
+            "Unscored:",
+            "None",
         ])
 
     def test_missing_unsuccessful_and_invalid_predictions_are_unscored(self):
-        gold = [gold_label(key) for key in ("A", "B", "C", "D")]
+        gold = [gold_label(key) for key in ("D", "E", "C", "A", "B")]
         results = [
             prediction("A"),
             prediction("B", readiness="not_ready", status="errored"),
             prediction("C", readiness="not_ready", acceptance=["sufficient"]),
+            {"issue_key": "E", "status": "succeeded", "analysis": []},
             prediction("OTHER", readiness="not_ready"),
         ]
         lines = self.run_evaluation(
             "\n".join(map(json.dumps, gold)), "\n".join(map(json.dumps, results))
         )
         self.assertEqual(lines, [
-            "Coverage: 1/4 (25.0%)",
+            "Coverage: 1/5 (20.0%)",
             "Readiness accuracy: 1/1 (100.0%)",
             "Acceptance-criteria accuracy: 1/1 (100.0%)",
             "Disagreements:",
             "None",
+            "Unscored:",
+            "B: expected succeeded status, got 'errored'",
+            "C: invalid acceptance-criteria status ['sufficient']",
+            "D: missing result",
+            "E: missing or invalid analysis object",
         ])
 
     def test_rejects_empty_gold(self):
@@ -102,6 +112,8 @@ class EvaluationTests(unittest.TestCase):
             "Acceptance-criteria accuracy: 0/0 (N/A)",
             "Disagreements:",
             "None",
+            "Unscored:",
+            "A: missing result",
         ])
 
     def test_rejects_bad_inputs(self):

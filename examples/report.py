@@ -16,8 +16,9 @@ from dotenv import load_dotenv
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES_DIR = Path(__file__).resolve().parent
-DEFAULT_INPUT = EXAMPLES_DIR / "ticket_quality_results.jsonl"
-DEFAULT_OUTPUT = EXAMPLES_DIR / "ticket_quality_report.html"
+OUTPUTS_DIR = PROJECT_ROOT / "outputs"
+DEFAULT_INPUT = OUTPUTS_DIR / "ticket_quality_results.jsonl"
+DEFAULT_OUTPUT = OUTPUTS_DIR / "ticket_quality_report.html"
 
 INSIGHTS_SCHEMA = {
     "type": "object",

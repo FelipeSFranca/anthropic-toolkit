@@ -12,13 +12,16 @@ or AI developer can read and run independently over a general framework.
 - `examples/report.py` and `examples/templates/report.html`: create an HTML
   report from batch results.
 - `examples/jira_tickets_sample.csv`: synthetic Jira tickets.
-- `examples/ticket_quality_results.jsonl` and
-  `examples/ticket_quality_report.html`: checked-in demonstration output.
+- `examples/ticket_quality_results_sample.jsonl`: saved synthetic predictions.
+- `site/index.html` and `site/ticket-readiness/index.html`: public landing page
+  and curated synthetic report. The Pages workflow uploads only `site/`.
 - `examples/eval.py`: compare saved results with draft gold labels offline and
-  print coverage, accuracy, and disagreements.
+  print coverage, accuracy, disagreements, and reasons for unscored tickets.
 - `examples/eval_gold.jsonl` and `examples/eval_labeling.md`: draft labels and
   rubric for the offline evaluator. Review labels against the ticket CSV and
   never change them merely to improve an evaluation score.
+- `examples/eval_findings.md`: review of the sample disagreements and PM
+  follow-up questions.
 - `tests/`: standard-library `unittest` tests that run without API calls.
 
 ## Working in this repo
@@ -27,8 +30,9 @@ or AI developer can read and run independently over a general framework.
 - Keep each new module focused on one practical problem and its AI concept.
   Prefer a small, runnable script with a CLI over shared infrastructure.
 - Preserve existing CLI commands and file formats unless the task asks to
-  change them. Use sample data for demonstrations; keep real Jira data and
-  credentials out of Git.
+  change them. Use synthetic data for demonstrations. Keep real input CSVs
+  in ignored `private_data/` and normal run artifacts in ignored `outputs/`.
+  Never commit real Jira data or credentials.
 - Run `python -m unittest discover -s tests -v` after code changes. Run the
   affected example when it can be done without an API call. State clearly when
   a live API example was not run.

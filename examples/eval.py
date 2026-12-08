@@ -53,6 +53,7 @@ def evaluate(gold_path, results_path):
     results = load_records(results_path)
     scored = readiness_correct = acceptance_correct = 0
     disagreements = []
+    unscored = []
 
     for issue_key in sorted(gold):
         label = gold[issue_key]
@@ -68,13 +69,27 @@ def evaluate(gold_path, results_path):
                 f"{expected_acceptance!r}"
             )
 
-        result = results.get(issue_key, {})
+        result = results.get(issue_key)
+        if result is None:
+            unscored.append(f"{issue_key}: missing result")
+            continue
+        status = result.get("status")
+        if status != "succeeded":
+            unscored.append(f"{issue_key}: expected succeeded status, got {status!r}")
+            continue
         analysis = result.get("analysis")
-        if result.get("status") != "succeeded" or not isinstance(analysis, dict):
+        if not isinstance(analysis, dict):
+            unscored.append(f"{issue_key}: missing or invalid analysis object")
             continue
         readiness = predicted_status(analysis, "readiness")
         acceptance = predicted_status(analysis, "acceptance_criteria")
-        if readiness not in READINESS or acceptance not in ACCEPTANCE_CRITERIA:
+        invalid_categories = []
+        if readiness not in READINESS:
+            invalid_categories.append(f"invalid readiness status {readiness!r}")
+        if acceptance not in ACCEPTANCE_CRITERIA:
+            invalid_categories.append(f"invalid acceptance-criteria status {acceptance!r}")
+        if invalid_categories:
+            unscored.append(f"{issue_key}: " + " | ".join(invalid_categories))
             continue
 
         scored += 1
@@ -97,13 +112,15 @@ def evaluate(gold_path, results_path):
     print_score("Acceptance-criteria accuracy", acceptance_correct, scored)
     print("Disagreements:")
     print("\n".join(disagreements) if disagreements else "None")
+    print("Unscored:")
+    print("\n".join(unscored) if unscored else "None")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--gold", type=Path, default=EXAMPLES_DIR / "eval_gold.jsonl")
     parser.add_argument(
-        "--results", type=Path, default=EXAMPLES_DIR / "ticket_quality_results.jsonl"
+        "--results", type=Path, default=EXAMPLES_DIR / "ticket_quality_results_sample.jsonl"
     )
     args = parser.parse_args()
     try:

@@ -12,6 +12,7 @@ from examples.batch import (
     make_result_record,
     read_tickets,
     retrieve_batch,
+    submit_batch,
 )
 
 
@@ -111,6 +112,18 @@ class BatchExampleTests(unittest.TestCase):
             self.assertFalse(output_path.exists())
         self.assertFalse(client.results_requested)
         self.assertIn("not ready yet", stdout.getvalue())
+
+    def test_submit_creates_batch_id_parent_directory(self):
+        batches = SimpleNamespace(create=lambda **kwargs: SimpleNamespace(id="msgbatch_test"))
+        client = SimpleNamespace(messages=SimpleNamespace(batches=batches))
+        with tempfile.TemporaryDirectory() as temp_dir:
+            csv_path = Path(temp_dir) / "tickets.csv"
+            csv_path.write_text("issue_key,summary\nDEMO-1,First\n", encoding="utf-8")
+            batch_id_path = Path(temp_dir) / "outputs" / ".batch_id"
+            with redirect_stdout(StringIO()):
+                submit_batch(client, "test-model", csv_path, batch_id_path)
+
+            self.assertEqual(batch_id_path.read_text(encoding="utf-8"), "msgbatch_test\n")
 
     def test_rejects_csv_without_required_columns(self):
         with tempfile.TemporaryDirectory() as temp_dir:

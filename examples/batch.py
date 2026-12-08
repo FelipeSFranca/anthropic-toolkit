@@ -13,9 +13,9 @@ from dotenv import load_dotenv
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-EXAMPLES_DIR = Path(__file__).resolve().parent
-DEFAULT_BATCH_ID_FILE = EXAMPLES_DIR / ".batch_id"
-DEFAULT_RESULTS_FILE = EXAMPLES_DIR / "ticket_quality_results.jsonl"
+OUTPUTS_DIR = PROJECT_ROOT / "outputs"
+DEFAULT_BATCH_ID_FILE = OUTPUTS_DIR / ".batch_id"
+DEFAULT_RESULTS_FILE = OUTPUTS_DIR / "ticket_quality_results.jsonl"
 REQUIRED_COLUMNS = {"issue_key", "summary"}
 
 
@@ -91,6 +91,7 @@ def make_batch_request(ticket: Dict[str, str], model: str) -> Request:
 
 def submit_batch(client: Anthropic, model: str, csv_path: Path, batch_id_file: Path) -> None:
     tickets = read_tickets(csv_path)
+    batch_id_file.parent.mkdir(parents=True, exist_ok=True)
     batch = client.messages.batches.create(
         requests=[make_batch_request(ticket, model) for ticket in tickets]
     )
@@ -138,6 +139,7 @@ def retrieve_batch(
         print("Results are not ready yet. Run the retrieve command again later.")
         return
 
+    output_file.parent.mkdir(parents=True, exist_ok=True)
     with output_file.open("w", encoding="utf-8", newline="\n") as result_file:
         for item in client.messages.batches.results(batch_id):
             record = make_result_record(item.custom_id, item.result)

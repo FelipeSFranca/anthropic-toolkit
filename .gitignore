@@ -4,6 +4,10 @@ __pycache__/
 venv/
 .env
 examples/.batch_id
+/outputs/
+/private_data/
+*.csv
+!/examples/jira_tickets_sample.csv
 .vscode/
 .claude/settings.local.json
 CLAUDE.local.md
